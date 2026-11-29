@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./App.css";
-import { createEncryptedVault } from "./crypto";
+import { createEncryptedVault, decryptVault } from "./crypto";
 
 const API_URL = "http://localhost:8000";
 
@@ -18,6 +18,14 @@ function App() {
   // stores the 2 values extered in master password setup
   const [masterPassword, setMasterPassword] = useState("");
   const [confirmMasterPassword, setConfirmMasterPassword] = useState("");
+
+  const [unlockPassword, setUnlockPassword] = useState("");   // Stores entered master password temporarily
+  const [unlockError, setUnlockError] = useState("");         // Displays an incorrect password message
+  const [unlockLoading, setUnlockLoading] = useState(false);  // 	Tracks the unlocking operation
+
+  const [isVaultUnlocked, setIsVaultUnlocked] = useState(false);  // Tracks whether the vault is unlocked
+  const [vault, setVault] = useState(null);           // 	Stores decrypted vault data in memory
+  const [vaultKey, setVaultKey] = useState(null);     // 	Keeps the derived encryption key for future vault updates
 
   const passwordRules = [
     {
@@ -112,6 +120,12 @@ function App() {
         setMessage("Logged out successfully");
         setEmail("");
         setPassword("");
+        setIsVaultUnlocked(false);
+        setVault(null);
+        setVaultKey(null);
+        setUnlockPassword("");
+        setMasterPassword("");
+        setConfirmMasterPassword("");
       }
     } catch (err) {
       setError("Could not log out");
@@ -187,6 +201,52 @@ function App() {
     }
   }
 
+  async function handleUnlock(event) {
+    event.preventDefault();
+
+    setUnlockError("");
+    setUnlockLoading(true);
+
+    try {
+        // 1. Retrieve encrypted vault from backend
+        // send GET /vault to BACKEND or FASTAPI
+        const response = await fetch(`${API_URL}/vault`, {
+            method: "GET",
+            credentials: "include"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not retrieve vault.");
+        }
+
+        // 2. Decrypt the vault using the master password
+        let result;
+
+        try {
+            result = await decryptVault(data, unlockPassword);
+        } catch {
+            throw new Error("Incorrect master password. Please try again.");
+        }
+
+        // 3. Store decrypted vault and encryption key
+        setVault(result.vault);
+        setVaultKey(result.key);
+
+        // 4. Unlock the vault
+        setIsVaultUnlocked(true);
+
+        // 5. Clear the password input
+        setUnlockPassword("");
+
+    } catch (error) {
+        setUnlockError(error.message);
+    } finally {
+        setUnlockLoading(false);
+    }
+  }
+
   return (
     <div className="app">
       <div className="card">
@@ -197,18 +257,66 @@ function App() {
 
         {user ? (         // if user is logged in / registered already - DASHBOARD / MASTER PASSWORD SETUP PAGE
             user.vault_setup_complete ? (
+                  isVaultUnlocked ? (
 
-                // Dashboard — we'll build this later
+                    // Dashboard — Vault successfully unlocked
+                    <div>
+                        <h2>Welcome to Cryptique!</h2>
+                        <p>{user.email}</p>
+
+                        <p>Vault unlocked successfully!</p>
+                        <p>Saved passwords: {vault.entries.length}</p>
+
+                        <button onClick={() => {
+                            setIsVaultUnlocked(false);
+                            setVault(null);
+                            setVaultKey(null);
+                            setUnlockPassword("");
+                        }}>
+                            Lock Vault
+                        </button>
+
+                        <button onClick={handleLogout}>
+                            Logout
+                        </button>
+                    </div>
+
+                  ) : (
+                // Vault Unlock Screen
                 <div>
-                    <h2>Welcome to Cryptique!</h2>
-                    <p>{user.email}</p>
+                    <h2>Unlock Cryptique</h2>
+                    <p>Enter your master password to access your vault.</p>
 
+                    <form onSubmit={handleUnlock}>
+
+                        <input
+                            type="password"
+                            placeholder="Master password"
+                            value={unlockPassword}
+                            onChange={(e) => setUnlockPassword(e.target.value)}
+                            required
+                        />
+
+                        <button type="submit" disabled={unlockLoading}>
+                            {unlockLoading ? "Unlocking..." : "Unlock Vault"}
+                        </button>
+
+                    </form>
+                    
                     <button onClick={handleLogout}>
-                        Logout
+                      Logout
                     </button>
+                    
+                    {unlockError && (
+                        <p className="error">{unlockError}</p>
+                    )}
                 </div>
 
+                
+              )
+
             ) : (
+                // Your existing Master Password Setup section stays here : (
                 // Master Password Setup
                 <div>
                     <h2>Create Your Master Password</h2>
@@ -257,7 +365,7 @@ function App() {
                 </div>
 
             )
-          ) : (       // LOGIN / REGISTRATION FORM
+        ) : (       // LOGIN / REGISTRATION FORM
           <>
             <h2>{isLogin ? "Login" : "Create Account"}</h2>
 
