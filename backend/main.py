@@ -12,7 +12,7 @@ import json
 from database import Base, engine, SessionLocal
 import models
 from models import User, UserSession, Vault
-from schemas import UserCreate, UserLogin, VaultCreate
+from schemas import UserCreate, UserLogin, VaultCreate, VaultUpdate
 
 app = FastAPI()
 ph = PasswordHasher()
@@ -259,3 +259,29 @@ def get_vault(
     }
 
 # neither GET/vault nor POST/vault endpoints receives the master password or excryption key
+
+@app.put("/vault")
+def update_vault(
+    vault_data: VaultUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+
+    # find current user's vault (from the Vault table in the database)
+    vault = db.query(Vault).filter(
+        Vault.user_id == current_user.id
+    ).first()
+
+    if not vault:
+        raise HTTPException(
+            status_code = 404,
+            detail = "Vault not found."
+        )
+
+    # Update encrypted data only  (only nonce and ciphertext changed when the vault was UPDATED)
+    vault.nonce = vault_data.nonce
+    vault.ciphertext = vault_data.ciphertext
+
+    db.commit()
+
+    return {"message" : "Vault updated successfully."}

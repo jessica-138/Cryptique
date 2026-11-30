@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import "./App.css";
-import { createEncryptedVault, decryptVault } from "./crypto";
+import { createEncryptedVault, decryptVault, encryptVault } from "./crypto";
 
 const API_URL = "http://localhost:8000";
 
@@ -26,6 +27,18 @@ function App() {
   const [isVaultUnlocked, setIsVaultUnlocked] = useState(false);  // Tracks whether the vault is unlocked
   const [vault, setVault] = useState(null);           // 	Stores decrypted vault data in memory
   const [vaultKey, setVaultKey] = useState(null);     // 	Keeps the derived encryption key for future vault updates
+
+  const [website, setWebsite] = useState("");
+  const [entryUsername, setEntryUsername] = useState("");
+  const [entryPassword, setEntryPassword] = useState("");
+  const [entryNotes, setEntryNotes] = useState("");
+
+  const [saveLoading, setSaveLoading] = useState(false);
+  const [entryError, setEntryError] = useState("");
+
+  const [editingId, setEditingId] = useState(null);
+
+  const [visiblePasswords, setVisiblePasswords] = useState({});
 
   const passwordRules = [
     {
@@ -247,6 +260,151 @@ function App() {
     }
   }
 
+  async function saveVault(updatedVault){
+      try {
+          // Encrypt the updated vault using the existing key
+          const encryptedVault = await encryptVault(
+              updatedVault,
+              vaultKey
+          );
+
+          // Send encrypted data to the backend
+          const response = await fetch(`${API_URL}/vault`, {
+              method: "PUT",
+              headers: {
+                  "Content-Type": "application/json"
+              },
+              credentials: "include",
+              body: JSON.stringify(encryptedVault)
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+              throw new Error(data.detail || "Could not save vault.");
+          }
+
+          // Update React state only after backend confirms success
+          setVault(updatedVault);
+
+          return true;
+
+      } catch (err) {
+          console.error("Save vault error:", err);
+          throw err;
+      }
+  }
+
+  async function handleAddPassword(e) {
+      e.preventDefault();
+
+      setEntryError("");
+      setSaveLoading(true);
+
+      try {
+          let updatedEntries;
+
+          if (editingId) {
+              // EDIT an existing entry
+              updatedEntries = vault.entries.map((entry) =>
+                  entry.id === editingId
+                      ? {
+                          ...entry,
+                          website,
+                          username: entryUsername,
+                          password: entryPassword,
+                          notes: entryNotes
+                      }
+                      : entry
+              );
+          } else {
+              // ADD a new entry
+              const newEntry = {
+                  id: crypto.randomUUID(),
+                  website,
+                  username: entryUsername,
+                  password: entryPassword,
+                  notes: entryNotes
+              };
+
+              updatedEntries = [...vault.entries, newEntry];
+          }
+
+          const updatedVault = {
+              ...vault,
+              entries: updatedEntries
+          };
+
+          await saveVault(updatedVault);
+
+          // Clear form after successful saving
+          setWebsite("");
+          setEntryUsername("");
+          setEntryPassword("");
+          setEntryNotes("");
+          setEditingId(null);
+
+      } catch (err) {
+          setEntryError(err.message || "Could not save password.");
+      } finally {
+          setSaveLoading(false);
+      }
+  }
+
+  function handleEditPassword(entry){
+    setEditingId(entry.id);
+
+    setWebsite(entry.website);
+    setEntryUsername(entry.username);
+    setEntryPassword(entry.password);
+    setEntryNotes(entry.notes);
+
+    setEntryError("");
+  }
+
+    async function handleDeletePassword(id) {
+      const confirmed = window.confirm(
+          "Are you sure you want to delete this password?"
+      );
+
+      if (!confirmed) return;
+
+      setEntryError("");
+      setSaveLoading(true);
+
+      try {
+          const updatedVault = {       // MAIN LOGIC
+              ...vault,                              // copies all existing properties of the vault
+              entries: vault.entries.filter(         // filters and creates a new array only containing elements with entry.id != id
+                  (entry) => entry.id !== id
+              )
+          };
+
+          await saveVault(updatedVault);
+
+          // If the deleted entry was being edited, reset the form
+          if (editingId === id) {
+              setEditingId(null);
+              setWebsite("");
+              setEntryUsername("");
+              setEntryPassword("");
+              setEntryNotes("");
+          }
+
+      } catch (err) {
+          setEntryError(err.message || "Could not delete password.");
+      } finally {
+          setSaveLoading(false);
+      }
+  }
+
+  function togglePasswordVisibility(id) {
+    setVisiblePasswords(prev => ({
+        ...prev,
+        [id]: !prev[id]
+    }));
+  }
+
   return (
     <div className="app">
       <div className="card">
@@ -255,30 +413,144 @@ function App() {
         <p>Your passwords, encrypted.</p>
         </div>
 
+
         {user ? (         // if user is logged in / registered already - DASHBOARD / MASTER PASSWORD SETUP PAGE
             user.vault_setup_complete ? (
-                  isVaultUnlocked ? (
+                  isVaultUnlocked && vault ? (
 
                     // Dashboard — Vault successfully unlocked
                     <div>
-                        <h2>Welcome to Cryptique!</h2>
-                        <p>{user.email}</p>
+                        <h2>Your Password Vault</h2>
 
-                        <p>Vault unlocked successfully!</p>
-                        <p>Saved passwords: {vault.entries.length}</p>
+                        <p>Welcome, {user.email}</p>
+                        <p>Total passwords: {vault.entries.length}</p>
 
-                        <button onClick={() => {
-                            setIsVaultUnlocked(false);
-                            setVault(null);
-                            setVaultKey(null);
-                            setUnlockPassword("");
-                        }}>
-                            Lock Vault
-                        </button>
+                        <h3>{editingId ? "Edit Password" : "Add a Password"}</h3>
 
-                        <button onClick={handleLogout}>
-                            Logout
-                        </button>
+                        <form onSubmit={handleAddPassword}>
+                            <input
+                                type="text"
+                                placeholder="Website (e.g. github.com)"
+                                value={website}
+                                onChange={(e) => setWebsite(e.target.value)}
+                                required
+                            />
+
+                            <input
+                                type="text"
+                                placeholder="Username or email"
+                                value={entryUsername}
+                                onChange={(e) => setEntryUsername(e.target.value)}
+                                required
+                            />
+
+                            <input
+                                type="password"
+                                placeholder="Password"
+                                value={entryPassword}
+                                onChange={(e) => setEntryPassword(e.target.value)}
+                                required
+                            />
+
+                            <textarea
+                                placeholder="Notes (optional)"
+                                value={entryNotes}
+                                onChange={(e) => setEntryNotes(e.target.value)}
+                            />
+
+                            {entryError && <p>{entryError}</p>}
+
+                            <button type="submit" disabled={saveLoading}>
+                                {saveLoading
+                                    ? "Saving..."
+                                    : editingId
+                                        ? "Update Password"
+                                        : "Save Password"}
+                            </button>
+
+                            {editingId && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setEditingId(null);
+                                        setWebsite("");
+                                        setEntryUsername("");
+                                        setEntryPassword("");
+                                        setEntryNotes("");
+                                        setEntryError("");
+                                    }}
+                                >
+                                    Cancel Editing
+                                </button>
+                            )}
+                        </form>
+
+                        <div className="saved-passwords">
+                            <h3>Saved Passwords</h3>
+
+                            {vault.entries.length === 0 ? (
+                                <p className="empty-vault">No passwords saved yet.</p>
+                            ) : (
+                              vault.entries.map((entry) => (
+                                  <div className="password-entry" key={entry.id}>
+
+                                      <h4 className="entry-website">
+                                          {entry.website}
+                                      </h4>
+
+                                      <div className="entry-details">
+                                          <p>
+                                              <span>Username</span>
+                                              {entry.username}
+                                          </p>
+
+                                          <p>
+                                              <span>Password</span>
+                                              {entry.password}
+                                          </p>
+
+                                          {entry.notes && (
+                                              <p>
+                                                  <span>Notes</span>
+                                                  {entry.notes}
+                                              </p>
+                                          )}
+                                      </div>
+
+                                      <button onClick={() => handleEditPassword(entry)}>
+                                          Edit
+                                      </button>
+                                      
+                                      <button
+                                          type="button"
+                                          onClick={() => handleDeletePassword(entry.id)}
+                                          disabled={saveLoading}
+                                      >
+                                          Delete
+                                      </button>
+                                  </div>
+                              ))
+                            )}
+                      </div>  
+                      
+                      <div className="dashboard-actions">
+                            <button
+                                onClick={()=>{
+                                  setIsVaultUnlocked(false);
+                                  setVault(null);
+                                  setVaultKey(null);
+                                  setEditingId(null);
+                                  setUnlockPassword("");
+                                }}
+                            >Lock Vault
+                            </button>
+                            
+                            <button onClick={handleLogout}>
+                                Logout
+                            </button>
+
+                            
+                      </div>
                     </div>
 
                   ) : (

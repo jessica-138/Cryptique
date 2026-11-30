@@ -22,3 +22,7 @@ class VaultCreate(BaseModel):
     nonce: str
     ciphertext: str
     kdf_params: dict
+
+class VaultUpdate(BaseModel):
+    nonce: str
+    ciphertext: str
