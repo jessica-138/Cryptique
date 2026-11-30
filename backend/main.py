@@ -1,3 +1,7 @@
+import os
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax")
+
 from fastapi import FastAPI,  Depends, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -19,9 +23,14 @@ ph = PasswordHasher()
 Base.metadata.create_all(bind=engine)     # Base.metadata - contains information about your registered tables. create_all() checks the database. If the users table doesn't exist, SQLAlchemy creates it.
 
 #backend is in port 8000, frontend is in port 5173. Browser needs permission to le t 
+FRONTEND_ORIGIN = os.getenv(
+    "FRONTEND_ORIGIN",
+    "http://localhost:5173"
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[FRONTEND_ORIGIN],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -155,8 +164,8 @@ def login(user_data: UserLogin,
         key="session_token",
         value=token,
         httponly=True,  # means JavaScript running in the browser cannot read this cookie using document.cookie.
-        secure=False,  # local development only; use True in HTTPS production
-        samesite="lax",
+        secure=COOKIE_SECURE,  # local development only; use True in HTTPS production
+        samesite=COOKIE_SAMESITE,
         max_age=7 * 24 * 60 * 60,  # max 7 days expiry
         path="/"
     )
@@ -193,9 +202,11 @@ def  logout(
             db.commit()
 
     response.delete_cookie(
-        key = "session_token",
-        path = "/",
-        samesite = "lax"
+    key="session_token",
+    path="/",
+    secure=COOKIE_SECURE,
+    httponly=True,
+    samesite=COOKIE_SAMESITE
     )
 
     return {"message": "Logged out"}
