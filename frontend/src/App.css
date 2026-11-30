@@ -4,37 +4,40 @@
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
+  font-family: 'Times New Roman', Times, serif;
   background: #f4f0ff;
 }
 
 .app {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 20px;
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 5%;
 }
 
 .card {
-  width: 100%;
-  max-width: 400px;
-  background: white;
-  padding: 32px;
-  border-radius: 16px;
-  box-shadow: 0 8px 30px rgba(80, 50, 150, 0.12);
+    width: 100%;
+    max-width: 750px;
+    padding: 35px 45px;
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 8px 30px rgba(90, 65, 140, 0.08);
 }
 
 h1 {
   text-align: center;
   color: #6c4ccf;
   margin-bottom: 30px;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 h2 {
   text-align: center;
   margin-top: 15px;
   margin-bottom: 24px;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 form {
@@ -69,6 +72,7 @@ button {
   font-size: 15px;
   cursor: pointer;
   margin-top: 12px;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 button:hover {
@@ -92,6 +96,7 @@ button:disabled {
   padding: 0;
   margin: 0 0 0 6px;
   font-weight: bold;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .text-button:hover {
@@ -145,4 +150,143 @@ button:disabled {
 
 .rule.invalid {
     color: #dc2626;
+}
+
+/* Saved passwords section */
+.saved-passwords {
+    margin-top: 30px;
+    text-align: left;
+}
+
+.saved-passwords h3 {
+    text-align: center;
+    margin-bottom: 20px;
+    color: #62527f;
+}
+
+/* Individual password card */
+.password-entry {
+    background: #ffffff;
+    border: 1px solid #e5dcf7;
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 14px;
+    box-shadow: 0 3px 10px rgba(70, 45, 120, 0.06);
+    transition: all 0.2s ease;
+}
+
+.password-entry:hover {
+    border-color: #b9a4eb;
+    box-shadow: 0 5px 14px rgba(70, 45, 120, 0.12);
+}
+
+.entry-website {
+    font-size: 20px;
+    font-weight: bold;
+    color: #5536a5;
+    margin-bottom: 12px;
+}
+
+.entry-details {
+    color: #555;
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+.password-entry button {
+    margin-top: 12px;
+    margin-right: 8px;
+    padding: 8px 16px;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+/* Entry information */
+.entry-details p {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 10px 0;
+    color: #51465f;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.entry-details span {
+    color: #9185a4;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.empty-vault {
+    text-align: center;
+    color: #9185a4;
+    font-size: 14px;
+}
+
+.dashboard-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 25px;
+}
+
+.dashboard-actions button {
+    flex: 1;
+}
+
+form {
+    width: 100%;
+    max-width: 100%;
+}
+
+textarea {
+    padding: 12px;
+    border: 1px solid #d8d0ed;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: 'Times New Roman', Times, serif;
+    resize: vertical;
+    min-height: 80px;
+}
+
+textarea:focus {
+    outline: 2px solid #a58bea;
+    border-color: transparent;
+}
+
+@media (max-width: 700px) {
+    .app {
+        padding: 20px 12px;
+    }
+
+    .card {
+        padding: 25px 18px;
+    }
+
+    .password-entry {
+        padding: 18px;
+    }
+
+    .dashboard-actions {
+        flex-direction: column;
+    }
+}
+
+.password-display {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+    margin-top: 8px;
+}
+
+.password-display .password-value {
+    color: #51465f;
+    font-size: 16px;
+    font-weight: normal;
+    text-transform: none;
+    letter-spacing: normal;
 }

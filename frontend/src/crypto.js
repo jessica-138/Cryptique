@@ -123,6 +123,36 @@ export async function decryptVault(encryptedVault, masterPassword){
 
     return {
         vault,
-        key
+        key,
+    };
+}
+
+// Encrypts an already existing updated vault
+export async function encryptVault(vault, key) {
+
+    // 1. Convert vault object into JSON bytes
+    const plaintext = new TextEncoder().encode(
+        JSON.stringify(vault)
+    );
+
+    // 2. Generate a NEW random nonce
+    const nonce = crypto.getRandomValues(
+        new Uint8Array(12)
+    );
+
+    // 3. Encrypt vault using AES-GCM
+    const encryptedData = await crypto.subtle.encrypt(
+        {
+            name: "AES-GCM",
+            iv: nonce
+        },
+        key,
+        plaintext
+    );
+
+    // 4. Return only the fields needed by PUT /vault
+    return {
+        nonce: toBase64(nonce),
+        ciphertext: toBase64(new Uint8Array(encryptedData))
     };
 }
